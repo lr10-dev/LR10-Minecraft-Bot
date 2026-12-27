@@ -25,6 +25,7 @@ FOOD_PRIORITY = (
     "apple", "carrot", "potato", "sweet_berries", "melon_slice",
 )
 CRITICAL_HEALTH = 6
+RISKY_ACTIONS = frozenset({"explore", "collect_wood", "collect_stone", "collect_iron", "collect_coal", "hunt_food"})
 PICKAXES = ("wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe")
 STONE_ITEMS = ("cobblestone", "cobbled_deepslate", "blackstone")
 
@@ -45,6 +46,17 @@ def _is_blocked(blocked: set[str], name: str, item: str = "") -> bool:
     return name in blocked or (item and f"{name}:{item}" in blocked)
 
 
+def should_cancel_for_critical_health(state: dict, current_action: str | None, cancel_requested: bool = False) -> bool:
+    """Cancel active movement/collection work at critical health, but leave safe actions alone."""
+    health = state.get("health")
+    return (
+        not cancel_requested
+        and current_action in RISKY_ACTIONS
+        and health is not None
+        and float(health) <= CRITICAL_HEALTH
+    )
+
+
 def choose_action(state: dict, blocked: set[str] | None = None) -> dict | None:
     """Select one action from current state; missing telemetry stays test-friendly."""
     blocked = blocked or set()
@@ -53,7 +65,7 @@ def choose_action(state: dict, blocked: set[str] | None = None) -> dict | None:
     health = state.get("health")
     critical_health = health is not None and float(health) <= CRITICAL_HEALTH
 
-    if food_level <= 13:
+    if food_level <= 13 or (critical_health and food_level < 18):
         for item in FOOD_PRIORITY:
             if amount(inventory, item) and not _is_blocked(blocked, "eat", item):
                 return {"name": "eat", "item": item}
@@ -229,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
 
     deadline = time.monotonic() + run_seconds
     action_active = False
+    safety_cancel_requested = False
     blocked_until: dict[str, float] = {}
     last_state: dict | None = None
 
@@ -249,9 +262,10 @@ def main(argv: list[str] | None = None) -> int:
             return False
 
     def send_action(action: dict) -> None:
-        nonlocal action_active
+        nonlocal action_active, safety_cancel_requested
         if write_bridge({"type": "action", "action": action}):
             action_active = True
+            safety_cancel_requested = False
             with state_lock:
                 shared["current_action"] = str(action.get("name", "ação"))
                 shared["pending_action"] = False
@@ -316,6 +330,11 @@ def main(argv: list[str] | None = None) -> int:
                     shared["state"] = last_state
                     shared["connected"] = True
                     auto_enabled = bool(shared["automation_enabled"])
+                    active_name = shared.get("current_action")
+                if should_cancel_for_critical_health(last_state, active_name, safety_cancel_requested):
+                    if write_bridge({"type": "cancel"}):
+                        safety_cancel_requested = True
+                        record_log("Vida crítica: cancelamento da ação de risco solicitado.")
                 if auto_enabled and not action_active:
                     now = time.monotonic()
                     blocked = {key for key, until in blocked_until.items() if until > now}
@@ -332,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
                 record_log(event.get("message", "Bot entrou no mundo."))
             elif event_type == "action_start":
                 action_active = True
+                safety_cancel_requested = False
                 with state_lock:
                     shared["current_action"] = str(event.get("action", "ação"))
                     shared["pending_action"] = False
@@ -341,6 +361,7 @@ def main(argv: list[str] | None = None) -> int:
                 action_active = True
             elif event_type == "action_done":
                 action_active = False
+                safety_cancel_requested = False
                 with state_lock:
                     shared["current_action"] = None
                     shared["pending_action"] = False
@@ -348,6 +369,7 @@ def main(argv: list[str] | None = None) -> int:
                 record_log(f"Ação concluída: {_action_label(event)}")
             elif event_type == "action_failed":
                 action_active = False
+                safety_cancel_requested = False
                 with state_lock:
                     shared["current_action"] = None
                     shared["pending_action"] = False
@@ -362,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[chat] Bot disse: {message}", flush=True)
                 record_log(f"Bot disse: {message}")
             elif event_type in {"chat_rejected", "action_cancel_ignored"}:
+                if event_type == "action_cancel_ignored":
+                    safety_cancel_requested = False
                 message = str(event.get("message", event_type))
                 print(f"[{event_type}] {message}", flush=True)
                 record_log(message)

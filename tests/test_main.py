@@ -23,9 +23,20 @@ def test_low_health_stops_dangerous_tasks_but_allows_safe_food():
     state = {"health": 6, "food": 20, "inventory": {}, "nearby_wood": True}
     assert bot_main.choose_action(state) is None
 
-    state["food"] = 8
+    state["food"] = 16
     state["inventory"] = {"bread": 1}
     assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
+
+    state["food"] = 8
+    assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
+
+
+def test_critical_health_cancels_risky_active_actions_only_once():
+    critical = {"health": 5.5}
+    assert bot_main.should_cancel_for_critical_health(critical, "collect_iron") is True
+    assert bot_main.should_cancel_for_critical_health(critical, "explore", True) is False
+    assert bot_main.should_cancel_for_critical_health(critical, "eat") is False
+    assert bot_main.should_cancel_for_critical_health({"health": 6.1}, "collect_wood") is False
 
 
 def test_low_hunger_hunts_only_when_an_animal_is_nearby():

@@ -5,7 +5,7 @@ Agente de Minecraft Java com planejamento em Python e Mineflayer como bridge do 
 ## Ações implementadas
 
 - observa vida, fome, posição, inventário e recursos próximos;
-- prioriza alimentos sem os efeitos negativos de carne podre e frango cru; em vida crítica, evita iniciar exploração ou coleta e só tenta comer alimento seguro quando necessário;
+- prioriza alimentos sem os efeitos negativos de carne podre e frango cru; em vida crítica, evita iniciar ou cancela ações de movimento/coleta e pode comer alimento seguro para buscar regeneração;
 - procura madeira; explora em alvos curtos se não houver troncos nos chunks carregados;
 - fabrica tábuas, mesa, gravetos e picareta de madeira sem confundir troncos descascados com ingredientes válidos para receitas comuns;
 - coleta pedra ou deepslate e conta corretamente o drop `cobbled_deepslate`;

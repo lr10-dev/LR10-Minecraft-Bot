@@ -36,6 +36,7 @@
     .metric-label { color:var(--muted); font-size:12px; }
     .metric-value { margin-top:4px; font-size:20px; font-weight:800; overflow-wrap:anywhere; }
     .metric-value.small { font-size:15px; }
+    .metric-value.danger { color:var(--red); }
     .section { margin-top:13px; }
     .section h2 { margin:0 0 11px; font-size:15px; }
     .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -48,6 +49,8 @@
     .freshness { margin:6px 0 0; color:var(--muted); font-size:12px; text-align:right; }
     .stale-note { display:none; margin:10px 0 0; border:1px solid #665b36; border-radius:10px; padding:9px 11px; color:#ffe9a8; background:#2c2818; font-size:13px; }
     .stale-note.show { display:block; }
+    .health-warning { display:none; margin:10px 0 0; border:1px solid #75443f; border-radius:10px; padding:9px 11px; color:#ffd8d4; background:#3b2524; font-size:13px; }
+    .health-warning.show { display:block; }
     .inventory { display:flex; flex-wrap:wrap; gap:7px; min-height:34px; }
     .item { border:1px solid #344b3a; background:#152119; color:#d8e7da; border-radius:999px; padding:5px 9px; font-size:12px; }
     .empty { color:var(--muted); font-size:13px; }
@@ -82,6 +85,7 @@
       <article class="card"><div class="metric-label">Posição</div><div id="position" class="metric-value small">—</div></article>
       <article class="card"><div class="metric-label">Ação atual</div><div id="currentAction" class="metric-value small">Aguardando</div></article>
     </section>
+    <p id="healthWarning" class="health-warning" role="alert">Vida crítica: o planejador interrompe ações de risco e prioriza comida segura quando necessário.</p>
     <p id="staleNote" class="stale-note" role="alert">Status desatualizado: controles de jogo pausados até uma nova leitura confiável.</p>
 
     <section class="card section">
@@ -202,6 +206,10 @@
       connection.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${connected ? "Bot conectado" : status.stopping ? "Encerrando…" : "Bot desconectado"}</span>`;
       const state = status.state || {};
       $("#health").textContent = state.health ?? "—";
+      const healthValue = Number(state.health);
+      const criticalHealth = state.health != null && Number.isFinite(healthValue) && healthValue <= 6;
+      $("#health").classList.toggle("danger", criticalHealth);
+      $("#healthWarning").classList.toggle("show", connected && criticalHealth);
       $("#food").textContent = state.food ?? "—";
       const pos = state.position;
       $("#position").textContent = pos ? `${pos.x}, ${pos.y}, ${pos.z}` : "—";
