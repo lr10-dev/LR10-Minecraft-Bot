@@ -1,4 +1,4 @@
-"""Agente Python de uma única conexão Minecraft, com ações de início de jogo."""
+"""Agente Python de uma única conexão Minecraft, com progresso por fases."""
 
 from __future__ import annotations
 
@@ -17,7 +17,10 @@ FOOD_PRIORITY = (
     "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
     "cooked_rabbit", "bread", "baked_potato", "cooked_cod", "cooked_salmon",
     "apple", "carrot", "potato", "sweet_berries", "melon_slice",
+    "beef", "porkchop", "mutton", "chicken", "rotten_flesh",
 )
+PICKAXES = ("wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe")
+STONE_ITEMS = ("cobblestone", "cobbled_deepslate", "blackstone")
 
 
 def amount(inventory: dict[str, int], *names: str) -> int:
@@ -28,53 +31,101 @@ def count_ending(inventory: dict[str, int], endings: tuple[str, ...]) -> int:
     return sum(int(count) for name, count in inventory.items() if name.endswith(endings))
 
 
+def _is_blocked(blocked: set[str], name: str, item: str = "") -> bool:
+    return name in blocked or (item and f"{name}:{item}" in blocked)
+
+
 def choose_action(state: dict, blocked: set[str] | None = None) -> dict | None:
-    """Choose one low-risk survival action from the current bot state."""
+    """Select one action from current state; missing telemetry stays test-friendly."""
     blocked = blocked or set()
     inventory = state.get("inventory", {})
     food_level = int(state.get("food", 20))
 
     if food_level <= 13:
         for item in FOOD_PRIORITY:
-            if amount(inventory, item) > 0 and "eat" not in blocked:
+            if amount(inventory, item) and not _is_blocked(blocked, "eat", item):
                 return {"name": "eat", "item": item}
+        if food_level <= 9:
+            if state.get("nearby_passive_animal") and not _is_blocked(blocked, "hunt_food"):
+                return {"name": "hunt_food"}
+            if not _is_blocked(blocked, "explore"):
+                return {"name": "explore"}
 
     logs = count_ending(inventory, ("_log", "_stem"))
     planks = count_ending(inventory, ("_planks",))
     sticks = amount(inventory, "stick")
-    cobblestone = amount(inventory, "cobblestone")
-    has_table = bool(state.get("has_crafting_table_nearby")) or amount(inventory, "crafting_table") > 0
+    table_in_inventory = amount(inventory, "crafting_table") > 0
+    has_table = bool(state.get("has_crafting_table_nearby")) or table_in_inventory
+    has_pickaxe = amount(inventory, *PICKAXES) > 0
 
-    if amount(inventory, "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") == 0:
-        if planks < 4 and logs > 0 and "craft" not in blocked:
+    if not has_pickaxe:
+        if logs > 0 and planks < 4 and not _is_blocked(blocked, "craft", "planks"):
             return {"name": "craft", "item": "planks"}
-        if planks >= 4 and not has_table and amount(inventory, "crafting_table") == 0 and "craft" not in blocked:
+        if planks >= 4 and not has_table and not _is_blocked(blocked, "craft", "crafting_table"):
             return {"name": "craft", "item": "crafting_table"}
-        if planks >= 2 and sticks < 2 and "craft" not in blocked:
+        if planks >= 2 and sticks < 2 and not _is_blocked(blocked, "craft", "stick"):
             return {"name": "craft", "item": "stick"}
-        if planks >= 3 and sticks >= 2 and "craft" not in blocked:
+        if planks >= 3 and sticks >= 2 and has_table and not _is_blocked(blocked, "craft", "wooden_pickaxe"):
             return {"name": "craft", "item": "wooden_pickaxe"}
-        if logs == 0 and planks < 4 and "collect_wood" not in blocked:
-            return {"name": "collect_wood"}
-        if logs == 0 and planks < 4 and "explore" not in blocked:
+        if logs == 0 and planks < 4:
+            if state.get("nearby_wood", True) and not _is_blocked(blocked, "collect_wood"):
+                return {"name": "collect_wood"}
+            if not _is_blocked(blocked, "explore"):
+                return {"name": "explore"}
+        if not _is_blocked(blocked, "explore"):
             return {"name": "explore"}
 
-    if amount(inventory, "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") > 0:
-        if cobblestone < 11 and "collect_stone" not in blocked:
-            return {"name": "collect_stone"}
-        if sticks < 2 and planks >= 2 and "craft" not in blocked:
-            return {"name": "craft", "item": "stick"}
-        if cobblestone >= 3 and sticks >= 2 and amount(inventory, "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") == 0 and "craft" not in blocked:
+    cobble = amount(inventory, *STONE_ITEMS)
+    has_stone_pickaxe = amount(inventory, "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") > 0
+    raw_iron = amount(inventory, "raw_iron")
+    ingots = amount(inventory, "iron_ingot")
+    has_furnace = bool(state.get("has_furnace_nearby")) or amount(inventory, "furnace") > 0
+
+    if not has_stone_pickaxe:
+        if cobble >= 3 and sticks >= 2 and not _is_blocked(blocked, "craft", "stone_pickaxe"):
             return {"name": "craft", "item": "stone_pickaxe"}
-        if cobblestone >= 3 and sticks >= 2 and amount(inventory, "stone_axe", "iron_axe", "diamond_axe", "netherite_axe") == 0 and "craft" not in blocked:
-            return {"name": "craft", "item": "stone_axe"}
-        if cobblestone >= 2 and sticks >= 1 and amount(inventory, "stone_sword", "iron_sword", "diamond_sword", "netherite_sword") == 0 and "craft" not in blocked:
-            return {"name": "craft", "item": "stone_sword"}
-        if bool(state.get("nearby_iron_ore")) and amount(inventory, "raw_iron", "iron_ore") < 3 and "collect_iron" not in blocked:
-            return {"name": "collect_iron"}
-        if "explore" not in blocked:
+        if state.get("nearby_stone", True) and not _is_blocked(blocked, "collect_stone"):
+            return {"name": "collect_stone"}
+        if not _is_blocked(blocked, "explore"):
             return {"name": "explore"}
 
+    if raw_iron > 0 and ingots < 3:
+        if not has_furnace:
+            if cobble >= 8 and not _is_blocked(blocked, "craft", "furnace"):
+                return {"name": "craft", "item": "furnace"}
+            if state.get("nearby_stone", True) and not _is_blocked(blocked, "collect_stone"):
+                return {"name": "collect_stone"}
+            if not _is_blocked(blocked, "explore"):
+                return {"name": "explore"}
+        has_fuel = any(
+            count > 0 and (name in {"coal", "charcoal", "coal_block", "stick"} or name.endswith("_log") or name.endswith("_stem") or name.endswith("_planks"))
+            for name, count in inventory.items()
+        )
+        if not has_fuel:
+            if state.get("nearby_coal_ore") and not _is_blocked(blocked, "collect_coal"):
+                return {"name": "collect_coal"}
+            if state.get("nearby_wood", True) and not _is_blocked(blocked, "collect_wood"):
+                return {"name": "collect_wood"}
+            if not _is_blocked(blocked, "explore"):
+                return {"name": "explore"}
+        if not _is_blocked(blocked, "smelt_iron"):
+            return {"name": "smelt_iron", "count": min(3 - ingots, raw_iron)}
+
+    if ingots >= 3 and amount(inventory, "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe") == 0:
+        if sticks < 2 and planks >= 2 and not _is_blocked(blocked, "craft", "stick"):
+            return {"name": "craft", "item": "stick"}
+        if sticks >= 2 and not _is_blocked(blocked, "craft", "iron_pickaxe"):
+            return {"name": "craft", "item": "iron_pickaxe"}
+
+    if ingots < 3:
+        if state.get("nearby_iron_ore") and not _is_blocked(blocked, "collect_iron"):
+            return {"name": "collect_iron"}
+        if state.get("nearby_coal_ore") and not _is_blocked(blocked, "collect_coal") and not any(inventory.get(n, 0) for n in ("coal", "charcoal")):
+            return {"name": "collect_coal"}
+    if food_level <= 10 and state.get("nearby_passive_animal") and not _is_blocked(blocked, "hunt_food"):
+        return {"name": "hunt_food"}
+    if not _is_blocked(blocked, "explore"):
+        return {"name": "explore"}
     return None
 
 
@@ -92,7 +143,6 @@ def _positive_int(name: str, default: int, maximum: int) -> int:
 def main() -> int:
     if not BRIDGE.is_file():
         raise SystemExit(f"Bridge não encontrado: {BRIDGE}")
-
     host = os.getenv("MC_HOST", "lr10dev.aternos.me").strip()
     port = _positive_int("MC_PORT", 29648, 65535)
     username = os.getenv("MC_USERNAME", "LR10Bot").strip()
@@ -155,28 +205,32 @@ def main() -> int:
             if event_type == "state":
                 last_state = event.get("state", {})
                 if not action_active:
-                    blocked = {name for name, until in blocked_until.items() if until > time.monotonic()}
+                    now = time.monotonic()
+                    blocked = {key for key, until in blocked_until.items() if until > now}
                     action = choose_action(last_state, blocked)
                     if action:
                         send_action(action)
                     else:
                         print(
                             f"[estado] vida={last_state.get('health')} fome={last_state.get('food')} "
-                            f"inventário={last_state.get('inventory', {})}",
+                            f"posição={last_state.get('position')} inventário={last_state.get('inventory', {})}",
                             flush=True,
                         )
             elif event_type == "action_start":
                 print(f"[ação] iniciando {event.get('action')} {event.get('item', '')}".strip(), flush=True)
+            elif event_type == "action_busy":
+                action_active = True
             elif event_type == "action_done":
                 action_active = False
                 print(f"[ação] concluída: {event.get('action')} {event.get('item', '')}".strip(), flush=True)
             elif event_type == "action_failed":
                 action_active = False
-                blocked_until[str(event.get("action"))] = time.monotonic() + 12
+                name, item = str(event.get("action")), str(event.get("item", ""))
+                key = f"{name}:{item}" if item else name
+                blocked_until[key] = time.monotonic() + (20 if name == "explore" else 12)
                 print(f"[ação] falhou: {event.get('message')}", flush=True)
             else:
-                message = event.get("message", event)
-                print(f"[{event_type or 'event'}] {message}", flush=True)
+                print(f"[{event_type or 'event'}] {event.get('message', event)}", flush=True)
     except KeyboardInterrupt:
         print("Interrupção recebida; encerrando o bot.", flush=True)
     finally:

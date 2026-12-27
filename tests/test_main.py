@@ -14,9 +14,19 @@ def test_low_hunger_uses_available_food_first():
     assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
 
 
-def test_empty_start_collects_wood():
-    state = {"food": 20, "inventory": {}}
+def test_low_hunger_hunts_only_when_an_animal_is_nearby():
+    state = {"food": 8, "inventory": {}, "nearby_passive_animal": True}
+    assert bot_main.choose_action(state) == {"name": "hunt_food"}
+
+
+def test_empty_start_collects_visible_wood():
+    state = {"food": 20, "inventory": {}, "nearby_wood": True}
     assert bot_main.choose_action(state) == {"name": "collect_wood"}
+
+
+def test_missing_wood_in_loaded_chunks_triggers_exploration():
+    state = {"food": 20, "inventory": {}, "nearby_wood": False}
+    assert bot_main.choose_action(state) == {"name": "explore"}
 
 
 def test_logs_are_turned_into_planks():
@@ -24,7 +34,7 @@ def test_logs_are_turned_into_planks():
     assert bot_main.choose_action(state) == {"name": "craft", "item": "planks"}
 
 
-def test_enough_planks_crafts_table_before_sticks():
+def test_enough_planks_crafts_table_before_tools():
     state = {"food": 20, "inventory": {"oak_planks": 4}}
     assert bot_main.choose_action(state) == {"name": "craft", "item": "crafting_table"}
 
@@ -33,13 +43,58 @@ def test_mining_starts_after_wooden_pickaxe():
     state = {
         "food": 20,
         "inventory": {"wooden_pickaxe": 1, "oak_planks": 4, "stick": 2},
+        "nearby_stone": True,
     }
     assert bot_main.choose_action(state) == {"name": "collect_stone"}
 
 
-def test_failed_action_can_be_temporarily_blocked():
-    state = {"food": 20, "inventory": {}}
-    assert bot_main.choose_action(state, {"collect_wood"}) == {"name": "explore"}
+def test_cobbled_deepslate_counts_as_stone_progress():
+    state = {
+        "food": 20,
+        "inventory": {"wooden_pickaxe": 1, "cobbled_deepslate": 3, "stick": 2},
+        "nearby_stone": True,
+    }
+    assert bot_main.choose_action(state) == {"name": "craft", "item": "stone_pickaxe"}
+
+
+def test_iron_ore_is_mined_after_stone_pickaxe():
+    state = {
+        "food": 20,
+        "inventory": {"stone_pickaxe": 1, "stick": 2},
+        "nearby_iron_ore": True,
+    }
+    assert bot_main.choose_action(state) == {"name": "collect_iron"}
+
+
+def test_raw_iron_requires_furnace_before_smelting():
+    state = {
+        "food": 20,
+        "inventory": {"stone_pickaxe": 1, "stick": 2, "raw_iron": 3, "coal": 1, "cobblestone": 8},
+        "has_furnace_nearby": False,
+    }
+    assert bot_main.choose_action(state) == {"name": "craft", "item": "furnace"}
+
+
+def test_furnace_smelts_raw_iron_when_fuel_exists():
+    state = {
+        "food": 20,
+        "inventory": {"stone_pickaxe": 1, "raw_iron": 3, "coal": 1, "furnace": 1},
+        "has_furnace_nearby": False,
+    }
+    assert bot_main.choose_action(state) == {"name": "smelt_iron", "count": 3}
+
+
+def test_furnace_only_smelts_the_remaining_ingot_needed():
+    state = {
+        "food": 20,
+        "inventory": {"stone_pickaxe": 1, "raw_iron": 2, "iron_ingot": 2, "coal": 1, "furnace": 1},
+    }
+    assert bot_main.choose_action(state) == {"name": "smelt_iron", "count": 1}
+
+
+def test_failed_craft_item_does_not_block_other_craft():
+    state = {"food": 20, "inventory": {"oak_log": 1}}
+    assert bot_main.choose_action(state, {"craft:stick"}) == {"name": "craft", "item": "planks"}
 
 
 def test_positive_int_clamps_to_limit(monkeypatch):
