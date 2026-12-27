@@ -24,6 +24,7 @@ def panel():
     shared = {
         "connected": True,
         "state": {"health": 20, "food": 18, "inventory": {"oak_log": 2}},
+        "state_updated_at": 123.0,
         "automation_enabled": True,
         "current_action": None,
         "pending_action": False,
@@ -78,7 +79,9 @@ def test_dashboard_serves_page_and_status(panel):
 
     status, _, body = _request(server, "GET", "/api/status")
     assert status == 200
-    assert json.loads(body)["connected"] is True
+    snapshot = json.loads(body)
+    assert snapshot["connected"] is True
+    assert snapshot["state_updated_at"] == 123.0
 
 
 def test_chat_endpoint_queues_plain_chat(panel):

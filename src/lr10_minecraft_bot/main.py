@@ -23,6 +23,7 @@ FOOD_PRIORITY = (
     "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
     "cooked_rabbit", "bread", "baked_potato", "cooked_cod", "cooked_salmon",
     "apple", "carrot", "potato", "sweet_berries", "melon_slice",
+    "beef", "porkchop", "mutton", "rabbit",
 )
 CRITICAL_HEALTH = 6
 RISKY_ACTIONS = frozenset({"explore", "collect_wood", "collect_stone", "collect_iron", "collect_coal", "hunt_food"})
@@ -196,6 +197,7 @@ def main(argv: list[str] | None = None) -> int:
     shared = {
         "connected": False,
         "state": None,
+        "state_updated_at": None,
         "automation_enabled": True,
         "current_action": None,
         "pending_action": False,
@@ -328,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
                 last_state = event.get("state", {})
                 with state_lock:
                     shared["state"] = last_state
+                    shared["state_updated_at"] = time.time()
                     shared["connected"] = True
                     auto_enabled = bool(shared["automation_enabled"])
                     active_name = shared.get("current_action")

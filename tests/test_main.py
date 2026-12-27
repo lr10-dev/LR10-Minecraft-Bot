@@ -19,6 +19,11 @@ def test_low_hunger_does_not_automatically_eat_rotten_or_raw_chicken():
     assert bot_main.choose_action(state) == {"name": "explore"}
 
 
+def test_low_hunger_can_use_raw_beef_as_safe_fallback():
+    state = {"food": 8, "inventory": {"beef": 1}}
+    assert bot_main.choose_action(state) == {"name": "eat", "item": "beef"}
+
+
 def test_low_health_stops_dangerous_tasks_but_allows_safe_food():
     state = {"health": 6, "food": 20, "inventory": {}, "nearby_wood": True}
     assert bot_main.choose_action(state) is None

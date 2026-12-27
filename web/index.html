@@ -145,12 +145,14 @@
     let initialized = false;
     let stale = true;
     let lastSuccessAt = 0;
+    let gameStateObservedAt = null;
     let requestSequence = 0;
     let appliedSequence = 0;
     let activeController = null;
     let toastTimer;
     let chatCooldownUntil = 0;
     const pending = new Set();
+    const GAME_STATE_STALE_AFTER_MS = 7000;
     const actionLabels = { explore:"Explorando", collect_wood:"Buscando madeira", collect_stone:"Buscando pedra", collect_iron:"Buscando ferro", collect_coal:"Buscando carvão", hunt_food:"Caçando comida", craft:"Fabricando", smelt_iron:"Fundindo ferro", eat:"Comendo" };
 
     function showToast(message) {
@@ -167,10 +169,14 @@
       return String(value).replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[char]));
     }
     function updateControls() {
-      const connected = initialized && !stale && !!latest?.connected;
+      const gameStale = isGameTelemetryStale();
+      const controlsStale = stale || gameStale;
+      const connected = initialized && !controlsStale && !!latest?.connected;
       const stopping = !!latest?.stopping;
       const busy = !!latest?.current_action || !!latest?.pending_action;
       const chatWait = Math.max(0, chatCooldownUntil - Date.now());
+      const healthValue = Number(latest?.state?.health);
+      const criticalHealth = latest?.state?.health != null && Number.isFinite(healthValue) && healthValue <= 6;
       $("#chatSubmit").textContent = pending.has("chat") ? "Enviando…" : chatWait ? `Aguarde ${Math.ceil(chatWait / 1000)}s` : "Enviar";
       $("#toggleAutomation").disabled = !connected || stopping || pending.has("automation");
       $("#cancel").disabled = !connected || !latest?.current_action || stopping || pending.has("cancel");
@@ -180,16 +186,27 @@
       $("#chatInput").disabled = !connected || stopping || pending.has("chat");
       $("#chatSubmit").disabled = !connected || stopping || pending.has("chat") || chatWait > 0;
       $("#shutdown").disabled = !initialized || stopping || pending.has("shutdown");
-      $("#inventorySearch").disabled = !initialized || stale;
+      $("#inventorySearch").disabled = !initialized || controlsStale;
       $("#exportLogs").disabled = !initialized || !latest;
-      $("#staleNote").classList.toggle("show", initialized && stale);
+      const staleNote = $("#staleNote");
+      staleNote.classList.toggle("show", initialized && controlsStale);
+      staleNote.textContent = stale ? "Status desatualizado: controles de jogo pausados até uma nova leitura confiável." : "Telemetria do Minecraft parada há mais de 7 s: controles de jogo pausados até o bot voltar a reportar estado.";
+      $("#healthWarning").classList.toggle("show", connected && criticalHealth);
       renderFreshness();
+    }
+    function isGameTelemetryStale() {
+      return !!latest?.connected && gameStateObservedAt !== null && Date.now() - gameStateObservedAt > GAME_STATE_STALE_AFTER_MS;
     }
     function renderFreshness() {
       const age = lastSuccessAt ? Math.max(0, Math.floor((Date.now() - lastSuccessAt) / 1000)) : null;
-      $("#freshness").textContent = age === null ? "Aguardando primeira atualização" : stale ? `Dados desatualizados · último status há ${age}s` : `Atualizado há ${age}s`;
+      const gameAge = gameStateObservedAt === null ? null : Math.max(0, Math.floor((Date.now() - gameStateObservedAt) / 1000));
+      let message = age === null ? "Aguardando primeira atualização" : stale ? `Painel sem atualização · último status há ${age}s` : `Painel atualizado há ${age}s`;
+      if (!stale && latest?.connected && gameAge !== null) message = isGameTelemetryStale() ? `Jogo sem telemetria · último estado há ${gameAge}s` : `Painel há ${age}s · jogo há ${gameAge}s`;
+      $("#freshness").textContent = message;
       const pill = $("#connection");
-      pill.classList.toggle("stale", initialized && stale);
+      const gameStale = isGameTelemetryStale();
+      pill.classList.toggle("stale", initialized && (stale || gameStale));
+      pill.classList.toggle("online", initialized && !stale && !gameStale && !!latest?.connected);
     }
     function renderInventory() {
       const inventory = latest?.state?.inventory || {};
@@ -205,11 +222,12 @@
       connection.classList.toggle("online", connected);
       connection.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${connected ? "Bot conectado" : status.stopping ? "Encerrando…" : "Bot desconectado"}</span>`;
       const state = status.state || {};
+      const observedAt = Number(status.state_updated_at);
+      gameStateObservedAt = Number.isFinite(observedAt) && observedAt > 0 ? observedAt * 1000 : null;
       $("#health").textContent = state.health ?? "—";
       const healthValue = Number(state.health);
       const criticalHealth = state.health != null && Number.isFinite(healthValue) && healthValue <= 6;
       $("#health").classList.toggle("danger", criticalHealth);
-      $("#healthWarning").classList.toggle("show", connected && criticalHealth);
       $("#food").textContent = state.food ?? "—";
       const pos = state.position;
       $("#position").textContent = pos ? `${pos.x}, ${pos.y}, ${pos.z}` : "—";
@@ -226,26 +244,34 @@
       const logs = (status.logs || []).slice(-20).reverse();
       logsEl.innerHTML = logs.length ? logs.map((entry) => `<div class="log"><time>${escapeHtml(entry.time || "")}</time><span>${escapeHtml(entry.message || "")}</span></div>`).join("") : `<span class="empty">Nenhum evento recebido.</span>`;
       logsEl.scrollTop = previousScroll;
-      $("#diagnostics").textContent = `Conexão: ${connected ? "ativa" : "inativa"} · automação: ${auto ? "ativa" : "pausada"} · ação: ${action || (status.pending_action ? "pendente" : "nenhuma")} · eventos recebidos: ${logs.length} · atualização local: ${new Date(lastSuccessAt).toLocaleTimeString()}`;
+      const gameAge = gameStateObservedAt === null ? "indisponível" : `${Math.max(0, Math.floor((Date.now() - gameStateObservedAt) / 1000))} s atrás`;
+      $("#diagnostics").textContent = `Conexão: ${connected ? "ativa" : "inativa"} · automação: ${auto ? "ativa" : "pausada"} · ação: ${action || (status.pending_action ? "pendente" : "nenhuma")} · telemetria do jogo: ${gameAge} · eventos recebidos: ${logs.length} · atualização local: ${new Date(lastSuccessAt).toLocaleTimeString()}`;
       updateControls();
     }
     async function refresh() {
+      if (activeController) return;
       const seq = ++requestSequence;
-      if (activeController) activeController.abort();
-      activeController = new AbortController();
+      const controller = new AbortController();
+      activeController = controller;
+      let timedOut = false;
+      const timeoutId = setTimeout(() => { timedOut = true; controller.abort(); }, 4000);
       try {
-        const response = await fetch("/api/status", { cache:"no-store", signal:activeController.signal });
+        const response = await fetch("/api/status", { cache:"no-store", signal:controller.signal });
         if (!response.ok) throw new Error(`Painel indisponível (HTTP ${response.status})`);
         const status = await response.json();
         render(status, seq);
       } catch (error) {
-        if (error.name === "AbortError" || seq < requestSequence || seq < appliedSequence) return;
+        if ((error.name === "AbortError" && !timedOut) || seq < requestSequence || seq < appliedSequence) return;
         stale = true;
         const connection = $("#connection");
         connection.classList.remove("online");
         connection.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${initialized ? "Sem atualização" : "Painel sem resposta"}</span>`;
-        $("#diagnostics").textContent = `Falha ao consultar o status${error.message ? `: ${error.message}` : ""}. Os controles que alteram o jogo foram bloqueados.`;
+        const reason = timedOut ? "tempo limite de 4 s excedido" : error.message || "erro de rede";
+        $("#diagnostics").textContent = `Falha ao consultar o status: ${reason}. Os controles que alteram o jogo foram bloqueados.`;
         updateControls();
+      } finally {
+        clearTimeout(timeoutId);
+        if (activeController === controller) activeController = null;
       }
     }
     async function runRequest(key, path, data, successMessage) {
