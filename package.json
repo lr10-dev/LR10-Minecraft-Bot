@@ -1,0 +1,13 @@
+{
+  "name": "lr10-minecraft-bot-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bridge de conexão única Minecraft Java para o controlador Python LR10",
+  "main": "bridge/index.js",
+  "scripts": {
+    "start": "python -m src.lr10_minecraft_bot.main"
+  },
+  "dependencies": {
+    "mineflayer": "4.39.1"
+  }
+}
