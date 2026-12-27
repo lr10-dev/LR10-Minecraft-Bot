@@ -22,7 +22,7 @@ const bot = mineflayer.createBot({
   port,
   username,
   auth: "offline",
-  version: "auto",
+  version: false,
   hideErrors: false,
 });
 
@@ -39,7 +39,11 @@ const input = readline.createInterface({ input: process.stdin, crlfDelay: Infini
 input.on("line", (line) => {
   try {
     const command = JSON.parse(line);
-    if (command.type === "quit") bot.quit("Fim do teste de conexão.");
+    if (command.type === "quit") {
+      bot.quit("Fim do teste de conexão.");
+      // Mineflayer pode manter timers internos após desconectar; encerra o bridge.
+      setTimeout(() => process.exit(0), 1500);
+    }
   } catch {
     emit("error", "Comando local inválido; esperado JSON.");
   }
