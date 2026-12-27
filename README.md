@@ -1,24 +1,32 @@
 # LR10 Minecraft Bot
 
-Protótipo de bot controlado por Python para Minecraft Java. O Python supervisiona o processo e interpreta eventos; o Mineflayer cuida da conexão de rede com o protocolo do Minecraft.
+Agente de Minecraft Java com controlador em Python e Mineflayer como bridge de protocolo. A execução aceita uma conexão por vez; não há frota de bots nem reconexão automática.
 
-## Escopo desta versão
+## O que o bot faz nesta versão
 
-- Uma conexão por execução, sem modo de frota e sem reconexão automática.
-- Login offline, somente para servidor administrado que permita `online-mode=false`.
-- Conexão e observação dos eventos de entrada. Ainda não há lógica para zerar o jogo.
-- Duração padrão de teste: 90 segundos; limite configurável de 15 minutos.
-- O bot não tenta contornar autenticação, anticheat, fila ou regras do servidor.
+Depois de entrar no mundo, o planejador Python tenta, por ordem:
+
+1. Comer alimentos disponíveis quando a barra de fome está baixa.
+2. Coletar troncos e transformá-los em tábuas.
+3. Criar mesa, gravetos e picareta de madeira.
+4. Coletar pedra e criar ferramentas básicas de pedra.
+5. Procurar minério de ferro visível nos chunks próximos e explorar uma área curta quando não encontrar recursos.
+
+O agente interrompe ações quando o processo é encerrado. Ele não ataca jogadores nem contorna autenticação, anticheat ou regras do servidor.
+
+## O que falta para zerar o jogo
+
+Esta versão **não completa Minecraft**. Ainda não implementa uma estratégia confiável de comida, mineração profunda, fundição e equipamento de ferro, portal do Nether, busca de fortaleza, blaze rods, pérolas do End, localização do stronghold ou combate ao Ender Dragon. A conclusão completa depende dessas fases e de testes no mundo do servidor.
 
 ## Servidor informado
 
-O padrão está configurado para `lr10dev.aternos.me:29648`. O ping de status respondeu como Paper `1.21.11` e anunciou protocolo `765`. O cliente tentará detectar a versão automaticamente; servidores Aternos precisam estar ligados para aceitar conexões.
+O padrão usa `lr10dev.aternos.me:29648`. O ping de status foi anunciado como Paper `1.21.11`; o cliente detecta a versão automaticamente. O servidor precisa estar ligado e aceitar login offline (`online-mode=false`).
 
 ## Requisitos
 
 - Python 3.10 ou mais recente.
 - Node.js 18 ou mais recente e npm.
-- Servidor Minecraft Java acessível e autorizado, configurado para modo offline.
+- Um servidor Minecraft Java acessível e administrado por você.
 
 ## Instalação
 
@@ -28,24 +36,23 @@ cd LR10-Minecraft-Bot
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 npm ci
+pip install -r requirements-dev.txt
 ```
+
+No Termux, instale os requisitos com `pkg install python nodejs git gh`; como o repositório é privado, autentique-se primeiro com `gh auth login`.
 
 ## Configuração e execução
 
-Copie `.env.example` para `.env` e ajuste `MC_USERNAME` para o nome de jogador de teste. Exporte as variáveis antes de executar ou carregue-as com seu gerenciador de ambiente. O projeto não lê `.env` automaticamente.
+Configure o nome do bot e os dados do servidor com variáveis de ambiente. O projeto não lê `.env` automaticamente.
 
 ```bash
 export MC_HOST=lr10dev.aternos.me
 export MC_PORT=29648
 export MC_USERNAME=LR10Bot
-export MC_RUN_SECONDS=90
+export MC_RUN_SECONDS=300
 python -m src.lr10_minecraft_bot.main
 ```
 
-No PowerShell, use `$env:MC_HOST="lr10dev.aternos.me"` e equivalentes antes do comando Python.
+O tempo por execução aceita até 900 segundos. Pressione `Ctrl+C` para encerrar. Para parar as ações sem fechar o processo, esta versão ainda não possui modo de pausa.
 
-Para encerrar antes do prazo, pressione `Ctrl+C`. O bot envia um pedido de saída normal. Não coloque senhas, tokens ou códigos de login no repositório.
-
-## Próximo passo
-
-Depois de validar a conexão, a lógica de jogo deve ser adicionada em Python em pequenas etapas, começando por ações explícitas e testadas. Completar Minecraft requer navegação, inventário, coleta, crafting, combate e acesso ao Nether/End; o primeiro protótipo não faz essas tarefas.
+Não coloque senhas, tokens ou códigos de login no repositório. O bot usa login offline e requer que o servidor aceite esse modo.

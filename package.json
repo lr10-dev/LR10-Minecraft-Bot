@@ -8,6 +8,8 @@
     "start": "python -m src.lr10_minecraft_bot.main"
   },
   "dependencies": {
-    "mineflayer": "4.39.1"
+    "mineflayer": "4.39.1",
+    "mineflayer-collectblock": "1.6.0",
+    "mineflayer-pathfinder": "2.4.5"
   }
 }

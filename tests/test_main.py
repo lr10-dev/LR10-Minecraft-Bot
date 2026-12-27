@@ -9,6 +9,39 @@ bot_main = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bot_main)
 
 
+def test_low_hunger_uses_available_food_first():
+    state = {"food": 8, "inventory": {"bread": 2}}
+    assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
+
+
+def test_empty_start_collects_wood():
+    state = {"food": 20, "inventory": {}}
+    assert bot_main.choose_action(state) == {"name": "collect_wood"}
+
+
+def test_logs_are_turned_into_planks():
+    state = {"food": 20, "inventory": {"oak_log": 2}}
+    assert bot_main.choose_action(state) == {"name": "craft", "item": "planks"}
+
+
+def test_enough_planks_crafts_table_before_sticks():
+    state = {"food": 20, "inventory": {"oak_planks": 4}}
+    assert bot_main.choose_action(state) == {"name": "craft", "item": "crafting_table"}
+
+
+def test_mining_starts_after_wooden_pickaxe():
+    state = {
+        "food": 20,
+        "inventory": {"wooden_pickaxe": 1, "oak_planks": 4, "stick": 2},
+    }
+    assert bot_main.choose_action(state) == {"name": "collect_stone"}
+
+
+def test_failed_action_can_be_temporarily_blocked():
+    state = {"food": 20, "inventory": {}}
+    assert bot_main.choose_action(state, {"collect_wood"}) == {"name": "explore"}
+
+
 def test_positive_int_clamps_to_limit(monkeypatch):
     monkeypatch.setenv("MC_RUN_SECONDS", "5000")
     assert bot_main._positive_int("MC_RUN_SECONDS", 90, 900) == 900
