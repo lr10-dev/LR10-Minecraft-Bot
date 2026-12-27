@@ -92,6 +92,14 @@ def test_furnace_only_smelts_the_remaining_ingot_needed():
     assert bot_main.choose_action(state) == {"name": "smelt_iron", "count": 1}
 
 
+def test_advanced_pickaxe_skips_unneeded_iron_smelting():
+    state = {
+        "food": 20,
+        "inventory": {"netherite_pickaxe": 1, "raw_iron": 1, "cobblestone": 23},
+    }
+    assert bot_main.choose_action(state) == {"name": "explore"}
+
+
 def test_failed_craft_item_does_not_block_other_craft():
     state = {"food": 20, "inventory": {"oak_log": 1}}
     assert bot_main.choose_action(state, {"craft:stick"}) == {"name": "craft", "item": "planks"}

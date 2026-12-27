@@ -12,7 +12,9 @@ const port = Number(process.env.MC_PORT);
 const username = process.env.MC_USERNAME;
 let actionBusy = false;
 let cancelCurrentAction = false;
+let currentActionName = "";
 let exploreIndex = 0;
+let lastChatAt = 0;
 let mcData;
 
 function emit(type, payload = "") {
@@ -282,6 +284,7 @@ async function runAction(action) {
   }
   actionBusy = true;
   cancelCurrentAction = false;
+  currentActionName = action.name;
   emit("action_start", { action: action.name, item: action.item || "" });
   const work = executeAction(action).then(
     () => ({ status: "done" }),
@@ -310,6 +313,7 @@ async function runAction(action) {
     emit("action_done", { action: action.name, item: action.item || "" });
   }
   actionBusy = false;
+  currentActionName = "";
 }
 
 bot.once("login", () => emit("login", `Conectado como ${username}.`));
@@ -332,6 +336,31 @@ const input = readline.createInterface({ input: process.stdin, crlfDelay: Infini
 input.on("line", (line) => {
   try {
     const command = JSON.parse(line);
+    if (command.type === "say") {
+      const text = typeof command.text === "string" ? command.text.trim() : "";
+      if (!text || text.startsWith("/") || text.length > 200 || /[\u0000-\u001f\u007f]/.test(text)) {
+        emit("chat_rejected", { message: "Mensagem vazia, longa, com controle ou iniciada por / foi bloqueada." });
+      } else if (Date.now() - lastChatAt < 1400) {
+        emit("chat_rejected", { message: "Aguarde antes de enviar outra mensagem." });
+      } else {
+        try {
+          bot.chat(text);
+          lastChatAt = Date.now();
+          emit("chat_sent", { text });
+        } catch (error) {
+          emit("chat_rejected", { message: error?.message ?? String(error) });
+        }
+      }
+      return;
+    }
+    if (command.type === "cancel") {
+      if (!actionBusy || !currentActionName) {
+        emit("action_cancel_ignored", { message: "Não há ação ativa para cancelar." });
+      } else {
+        void cancelAction(currentActionName).catch((error) => emit("error", error?.message ?? error));
+      }
+      return;
+    }
     if (command.type === "quit") {
       input.close();
       try {

@@ -66,4 +66,21 @@ python -m src.lr10_minecraft_bot.main
 
 O limite máximo por execução é 900 segundos. Pressione `Ctrl+C` para encerrar. No Android, o sistema pode suspender processos em segundo plano; mantenha o Termux aberto durante o teste.
 
+## Painel local para Termux
+
+O painel usa somente a biblioteca padrão do Python, inicia junto com o bot e fica acessível apenas no próprio aparelho. Depois de instalar o projeto e ativar o ambiente virtual:
+
+```bash
+export MC_HOST=lr10dev.aternos.me
+export MC_PORT=29648
+export MC_USERNAME=LR10Bot
+export MC_RUN_SECONDS=900
+export MC_WEB_PORT=8765
+python -m src.lr10_minecraft_bot.main --web
+```
+
+No navegador do mesmo Android, abra `http://127.0.0.1:8765`. O painel mostra conexão, vida, fome, posição e inventário; permite enviar uma mensagem de chat simples, pausar/reativar o modo automático, pedir ações manuais, cancelar a ação atual e encerrar a sessão. Uma ação manual pausa o planejador automático; o botão de automação o reativa. O bot inicia quando o comando acima é executado, e o botão de encerramento fecha o bot e o painel. Fechar apenas a aba do navegador não encerra o bot.
+
+O servidor web escuta somente em `127.0.0.1`; ele não é um site público nem acessível pela internet ou por outros aparelhos na rede. O chat bloqueia mensagens iniciadas por `/` e limita o tamanho e a frequência para evitar comandos acidentais ou spam. O painel funciona durante a sessão do processo; ao atingir `MC_RUN_SECONDS`, o bot e o site encerram juntos.
+
 Não coloque senha, token ou código de autenticação no repositório. O bot usa modo offline e só deve entrar em servidor que você administra e configurou para aceitar esse modo.
