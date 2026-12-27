@@ -68,6 +68,13 @@ def test_dashboard_serves_page_and_status(panel):
     assert status == 200
     assert content_type.startswith("text/html")
     assert b"LR10" in body
+    page_headers = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+    page_headers.request("GET", "/")
+    page_response = page_headers.getresponse()
+    assert page_response.getheader("X-Frame-Options") == "DENY"
+    assert "frame-ancestors 'none'" in page_response.getheader("Content-Security-Policy")
+    page_response.read()
+    page_headers.close()
 
     status, _, body = _request(server, "GET", "/api/status")
     assert status == 200
@@ -114,3 +121,25 @@ def test_cross_origin_post_is_rejected(panel):
     response = connection.getresponse()
     assert response.status == 403
     connection.close()
+
+
+def test_post_without_origin_is_rejected(panel):
+    server, _, commands = panel
+    status, _, body = _request(server, "POST", "/api/chat", {"text": "não enviar"}, origin=False)
+    assert status == 403
+    assert "origem não local" in json.loads(body)["error"]
+    assert commands.empty()
+
+
+def test_cancel_requires_active_action_then_queues_once(panel):
+    server, shared, commands = panel
+    status, _, body = _request(server, "POST", "/api/cancel", {})
+    assert status == 409
+    assert "Não há ação ativa" in json.loads(body)["error"]
+    assert commands.empty()
+
+    shared["current_action"] = "collect_wood"
+    status, _, body = _request(server, "POST", "/api/cancel", {})
+    assert status == 202
+    assert json.loads(body)["queued"] is True
+    assert commands.get_nowait() == {"kind": "cancel"}

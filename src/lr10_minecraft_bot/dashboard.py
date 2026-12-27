@@ -57,6 +57,9 @@ def create_dashboard_server(port: int, shared: dict, lock, command_queue: queue.
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+            self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             self.end_headers()
             self.wfile.write(body)
 
@@ -70,14 +73,15 @@ def create_dashboard_server(port: int, shared: dict, lock, command_queue: queue.
                 return False
             if check_origin:
                 origin = self.headers.get("Origin")
-                if origin:
-                    try:
-                        parsed = urlsplit(origin)
-                        origin_port = parsed.port or (80 if parsed.scheme == "http" else 443)
-                    except ValueError:
-                        return False
-                    if parsed.scheme != "http" or parsed.hostname not in LOCAL_HOSTS or origin_port != self.server.server_port:
-                        return False
+                if not origin:
+                    return False
+                try:
+                    parsed = urlsplit(origin)
+                    origin_port = parsed.port or (80 if parsed.scheme == "http" else 443)
+                except ValueError:
+                    return False
+                if parsed.scheme != "http" or parsed.hostname not in LOCAL_HOSTS or origin_port != self.server.server_port:
+                    return False
             return True
 
         def _read_json(self) -> dict | None:
@@ -198,14 +202,15 @@ def create_dashboard_server(port: int, shared: dict, lock, command_queue: queue.
                 return
 
             if path == "/api/cancel":
-                if not connected or not current_action:
-                    self._send(409, {"error": "Não há ação ativa para cancelar."})
-                    return
-                try:
-                    command_queue.put_nowait({"kind": "cancel"})
-                except queue.Full:
-                    self._send(503, {"error": "Fila cheia; tente novamente em instantes."})
-                    return
+                with lock:
+                    if not shared.get("connected") or not shared.get("current_action"):
+                        self._send(409, {"error": "Não há ação ativa para cancelar."})
+                        return
+                    try:
+                        command_queue.put_nowait({"kind": "cancel"})
+                    except queue.Full:
+                        self._send(503, {"error": "Fila cheia; tente novamente em instantes."})
+                        return
                 self._send(202, {"queued": True})
                 return
 

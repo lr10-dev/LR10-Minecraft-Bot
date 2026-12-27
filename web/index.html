@@ -4,30 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101814">
+  <meta name="description" content="Painel local para acompanhar e controlar uma sessão do LR10 Minecraft Bot.">
   <title>LR10 · Controle local</title>
   <style>
-    :root { color-scheme: dark; --bg:#101814; --panel:#18231d; --panel2:#1e2d24; --line:#2c4033; --text:#eff8f0; --muted:#a7b8aa; --green:#7ee787; --red:#ff8175; --gold:#f2cc60; --blue:#8bc5ff; }
+    :root { color-scheme:dark; --bg:#101814; --panel:#18231d; --panel2:#1e2d24; --line:#2c4033; --text:#eff8f0; --muted:#a7b8aa; --green:#7ee787; --red:#ff8175; --gold:#f2cc60; --blue:#8bc5ff; }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 12% 0%, #24432e 0, transparent 42%), var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 12% 0%,#24432e 0,transparent 42%),var(--bg); color:var(--text); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
     button,input { font:inherit; }
     button { min-height:46px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:var(--panel2); color:var(--text); font-weight:700; cursor:pointer; touch-action:manipulation; }
-    button:disabled { opacity:.45; cursor:not-allowed; }
+    button:disabled { opacity:.46; cursor:not-allowed; }
     button.primary { background:#254a30; border-color:#46754e; }
     button.warn { color:#ffd8d4; border-color:#75443f; background:#3b2524; }
     button:active:not(:disabled) { transform:translateY(1px); }
     input { min-height:46px; width:100%; border:1px solid var(--line); border-radius:12px; padding:10px 13px; background:#0d1510; color:var(--text); outline:none; }
     input:focus,button:focus-visible { outline:2px solid var(--green); outline-offset:2px; }
-    .wrap { max-width:900px; margin:0 auto; padding:20px 15px calc(28px + env(safe-area-inset-bottom)); }
+    .wrap { max-width:960px; margin:0 auto; padding:20px 15px calc(28px + env(safe-area-inset-bottom)); }
     header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:3px 0 18px; }
     .brand { display:flex; align-items:center; gap:12px; min-width:0; }
     .cube { width:44px; height:44px; flex:0 0 auto; border:2px solid #43694b; border-radius:10px; background:linear-gradient(180deg,#58a64a 0 30%,#795338 30% 100%); box-shadow:inset 0 -7px #5b3d2c; position:relative; overflow:hidden; }
     .cube:before { content:""; position:absolute; left:0; right:0; top:9px; height:5px; background:repeating-linear-gradient(90deg,#3e843d 0 7px,#79c95b 7px 14px); }
     h1 { margin:0; font-size:19px; letter-spacing:.01em; }
     .sub { margin:2px 0 0; color:var(--muted); font-size:12px; }
-    .pill { display:inline-flex; align-items:center; gap:7px; border:1px solid var(--line); background:#17231b; color:var(--muted); border-radius:999px; padding:7px 11px; font-size:12px; white-space:nowrap; }
-    .dot { width:8px; height:8px; border-radius:50%; background:#7f8c81; }
+    .pill { display:inline-flex; align-items:center; justify-content:center; gap:7px; border:1px solid var(--line); background:#17231b; color:var(--muted); border-radius:999px; padding:7px 11px; font-size:12px; white-space:nowrap; }
+    .dot { width:8px; height:8px; border-radius:50%; background:#7f8c81; flex:0 0 auto; }
     .pill.online { color:var(--green); border-color:#42694b; }
     .pill.online .dot { background:var(--green); box-shadow:0 0 10px #7ee78788; }
+    .pill.stale { color:var(--gold); border-color:#665b36; }
     .grid { display:grid; gap:12px; }
     .metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
     .card { border:1px solid var(--line); border-radius:16px; padding:16px; background:linear-gradient(145deg,#1a261f,#151e18); box-shadow:0 10px 28px #0002; }
@@ -40,42 +42,54 @@
     .actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
     .chat { display:flex; gap:9px; }
     .chat input { flex:1; min-width:0; }
-    .chat button { flex:0 0 auto; }
+    .chat button { flex:0 0 auto; min-width:100px; }
     .toolbar { display:flex; flex-wrap:wrap; gap:9px; }
     .hint { margin:9px 0 0; color:var(--muted); font-size:12px; }
+    .freshness { margin:6px 0 0; color:var(--muted); font-size:12px; text-align:right; }
+    .stale-note { display:none; margin:10px 0 0; border:1px solid #665b36; border-radius:10px; padding:9px 11px; color:#ffe9a8; background:#2c2818; font-size:13px; }
+    .stale-note.show { display:block; }
     .inventory { display:flex; flex-wrap:wrap; gap:7px; min-height:34px; }
     .item { border:1px solid #344b3a; background:#152119; color:#d8e7da; border-radius:999px; padding:5px 9px; font-size:12px; }
     .empty { color:var(--muted); font-size:13px; }
-    .logs { display:grid; gap:7px; max-height:190px; overflow:auto; }
+    .inventory-tools { display:flex; gap:9px; margin:0 0 10px; }
+    .inventory-tools input { min-height:40px; }
+    .logs { display:grid; gap:7px; max-height:230px; overflow:auto; overscroll-behavior:contain; }
     .log { display:flex; gap:9px; color:#d0ded2; font-size:12px; }
-    .log time { color:#829888; flex:0 0 45px; font-variant-numeric:tabular-nums; }
+    .log time { color:#829888; flex:0 0 52px; font-variant-numeric:tabular-nums; }
+    .diag { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
     .toast { position:fixed; z-index:3; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translate(-50%,20px); opacity:0; pointer-events:none; max-width:calc(100% - 28px); border:1px solid var(--line); border-radius:12px; background:#25352a; padding:11px 15px; box-shadow:0 12px 40px #0008; transition:.2s; }
     .toast.show { opacity:1; transform:translate(-50%,0); }
     .footer { color:#829188; font-size:11px; text-align:center; margin-top:15px; }
     @media (max-width:620px) { .metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .actions { grid-template-columns:repeat(2,minmax(0,1fr)); } .wrap { padding-left:12px; padding-right:12px; } .card { padding:14px; } }
-    @media (max-width:360px) { .pill { font-size:11px; padding:6px 8px; } h1 { font-size:17px; } }
+    @media (max-width:420px) { header { align-items:flex-start; flex-direction:column; } .freshness { text-align:left; } .toolbar button { flex:1 1 145px; } }
+    @media (max-width:360px) { .pill { font-size:11px; padding:6px 8px; } h1 { font-size:17px; } .chat { flex-direction:column; } .chat button { width:100%; } .inventory-tools { flex-direction:column; } }
+    @media (prefers-reduced-motion:reduce) { *,*:before,*:after { scroll-behavior:auto!important; transition:none!important; } }
   </style>
 </head>
 <body>
   <main class="wrap">
     <header>
-      <div class="brand"><div class="cube" aria-hidden="true"></div><div><h1>LR10 · Controle do bot</h1><p class="sub">Painel local do Termux</p></div></div>
-      <div id="connection" class="pill"><span class="dot"></span><span>Conectando…</span></div>
+      <div class="brand"><div class="cube" aria-hidden="true"></div><div><h1>LR10 · Controle do bot</h1><p class="sub">Painel local do Termux · uma conexão</p></div></div>
+      <div>
+        <div id="connection" class="pill" role="status" aria-live="polite" aria-atomic="true"><span class="dot" aria-hidden="true"></span><span>Carregando status…</span></div>
+        <p id="freshness" class="freshness">Aguardando primeira atualização</p>
+      </div>
     </header>
 
     <section class="grid metrics" aria-label="Estado do bot">
-      <article class="card"><div class="metric-label">Vida</div><div id="health" class="metric-value">—</div></article>
+      <article class="card"><div class="metric-label">Vida</div><div id="health" class="metric-value" aria-live="polite">—</div></article>
       <article class="card"><div class="metric-label">Fome</div><div id="food" class="metric-value">—</div></article>
       <article class="card"><div class="metric-label">Posição</div><div id="position" class="metric-value small">—</div></article>
       <article class="card"><div class="metric-label">Ação atual</div><div id="currentAction" class="metric-value small">Aguardando</div></article>
     </section>
+    <p id="staleNote" class="stale-note" role="alert">Status desatualizado: controles de jogo pausados até uma nova leitura confiável.</p>
 
     <section class="card section">
-      <div class="row"><h2>Automação</h2><span id="mode" class="pill">—</span></div>
+      <div class="row"><h2>Automação</h2><span id="mode" class="pill">Aguardando status</span></div>
       <div class="toolbar">
-        <button id="toggleAutomation" class="primary" type="button">Pausar automático</button>
-        <button id="cancel" type="button">Parar ação atual</button>
-        <button id="shutdown" class="warn" type="button">Encerrar bot e painel</button>
+        <button id="toggleAutomation" class="primary" type="button" disabled>Pausar automático</button>
+        <button id="cancel" type="button" disabled>Parar ação atual</button>
+        <button id="shutdown" class="warn" type="button" disabled>Encerrar bot e painel</button>
       </div>
       <p class="hint">Ação manual pausa o planejador automático. Você pode reativá-lo neste painel.</p>
     </section>
@@ -83,55 +97,109 @@
     <section class="card section">
       <h2>Falar no chat do Minecraft</h2>
       <form id="chatForm" class="chat">
-        <input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Digite uma mensagem…" aria-label="Mensagem para o chat">
-        <button class="primary" type="submit">Enviar</button>
+        <input id="chatInput" type="text" maxlength="200" autocomplete="off" placeholder="Digite uma mensagem…" aria-label="Mensagem para o chat" disabled>
+        <button id="chatSubmit" class="primary" type="submit" disabled>Enviar</button>
       </form>
-      <p class="hint">Até 200 caracteres por mensagem. Comandos iniciados por / não são enviados.</p>
+      <p class="hint">Até 200 caracteres. Mensagens iniciadas por / são bloqueadas; a confirmação indica que entrou na fila local.</p>
     </section>
 
     <section class="card section">
       <h2>Ações manuais</h2>
       <div class="actions">
-        <button data-action="explore" type="button">Explorar</button>
-        <button data-action="collect_wood" type="button">Buscar madeira</button>
-        <button data-action="collect_stone" type="button">Buscar pedra</button>
-        <button data-action="collect_iron" type="button">Buscar ferro</button>
-        <button data-action="collect_coal" type="button">Buscar carvão</button>
-        <button data-action="hunt_food" type="button">Caçar comida</button>
+        <button data-action="explore" type="button" disabled>Explorar</button>
+        <button data-action="collect_wood" type="button" disabled>Buscar madeira</button>
+        <button data-action="collect_stone" type="button" disabled>Buscar pedra</button>
+        <button data-action="collect_iron" type="button" disabled>Buscar ferro</button>
+        <button data-action="collect_coal" type="button" disabled>Buscar carvão</button>
+        <button data-action="hunt_food" type="button" disabled>Caçar comida</button>
       </div>
-      <p class="hint">Só uma ação pode ser executada por vez. O bot pode não achar recursos no terreno próximo.</p>
+      <p class="hint">Só uma ação pode ser executada por vez. O bot pode não encontrar recursos no terreno próximo.</p>
     </section>
 
     <section class="card section">
       <div class="row"><h2>Inventário</h2><span id="dimension" class="pill">Dimensão: —</span></div>
+      <div class="inventory-tools"><input id="inventorySearch" type="search" aria-label="Filtrar inventário" placeholder="Filtrar itens…" disabled></div>
       <div id="inventory" class="inventory"><span class="empty">Aguardando estado do jogo…</span></div>
     </section>
 
     <section class="card section">
-      <h2>Atividade recente</h2>
-      <div id="logs" class="logs"><span class="empty">Nenhum evento recebido.</span></div>
+      <div class="row"><h2>Atividade recente</h2><button id="exportLogs" type="button" disabled>Exportar JSON</button></div>
+      <div id="logs" class="logs" aria-label="Eventos recentes"><span class="empty">Nenhum evento recebido.</span></div>
+      <p class="hint">A exportação é gerada localmente no aparelho; nada é enviado para fora.</p>
     </section>
-    <p class="footer">A interface aceita conexões somente deste aparelho (127.0.0.1).</p>
+
+    <details class="card section">
+      <summary>Diagnóstico da sessão</summary>
+      <p id="diagnostics" class="diag">Aguardando primeira leitura.</p>
+    </details>
+    <p class="footer">A interface aceita conexões somente deste aparelho (127.0.0.1). Não compartilhe nem exponha esta porta.</p>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script>
     const $ = (selector) => document.querySelector(selector);
     let latest = null;
+    let initialized = false;
+    let stale = true;
+    let lastSuccessAt = 0;
+    let requestSequence = 0;
+    let appliedSequence = 0;
+    let activeController = null;
     let toastTimer;
-    const actionLabels = { explore: "Explorando", collect_wood: "Buscando madeira", collect_stone: "Buscando pedra", collect_iron: "Buscando ferro", collect_coal: "Buscando carvão", hunt_food: "Caçando comida", craft: "Fabricando", smelt_iron: "Fundindo ferro", eat: "Comendo" };
-    function showToast(message) { const el = $("#toast"); el.textContent = message; el.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2800); }
+    let chatCooldownUntil = 0;
+    const pending = new Set();
+    const actionLabels = { explore:"Explorando", collect_wood:"Buscando madeira", collect_stone:"Buscando pedra", collect_iron:"Buscando ferro", collect_coal:"Buscando carvão", hunt_food:"Caçando comida", craft:"Fabricando", smelt_iron:"Fundindo ferro", eat:"Comendo" };
+
+    function showToast(message) {
+      const el = $("#toast"); el.textContent = message; el.classList.add("show");
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+    }
     async function post(path, data = {}) {
       const response = await fetch(path, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(data), cache:"no-store" });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || `Falha HTTP ${response.status}`);
       return result;
     }
-    function render(status) {
-      latest = status;
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[char]));
+    }
+    function updateControls() {
+      const connected = initialized && !stale && !!latest?.connected;
+      const stopping = !!latest?.stopping;
+      const busy = !!latest?.current_action || !!latest?.pending_action;
+      const chatWait = Math.max(0, chatCooldownUntil - Date.now());
+      $("#chatSubmit").textContent = pending.has("chat") ? "Enviando…" : chatWait ? `Aguarde ${Math.ceil(chatWait / 1000)}s` : "Enviar";
+      $("#toggleAutomation").disabled = !connected || stopping || pending.has("automation");
+      $("#cancel").disabled = !connected || !latest?.current_action || stopping || pending.has("cancel");
+      document.querySelectorAll("[data-action]").forEach((button) => {
+        button.disabled = !connected || stopping || busy || pending.has("action");
+      });
+      $("#chatInput").disabled = !connected || stopping || pending.has("chat");
+      $("#chatSubmit").disabled = !connected || stopping || pending.has("chat") || chatWait > 0;
+      $("#shutdown").disabled = !initialized || stopping || pending.has("shutdown");
+      $("#inventorySearch").disabled = !initialized || stale;
+      $("#exportLogs").disabled = !initialized || !latest;
+      $("#staleNote").classList.toggle("show", initialized && stale);
+      renderFreshness();
+    }
+    function renderFreshness() {
+      const age = lastSuccessAt ? Math.max(0, Math.floor((Date.now() - lastSuccessAt) / 1000)) : null;
+      $("#freshness").textContent = age === null ? "Aguardando primeira atualização" : stale ? `Dados desatualizados · último status há ${age}s` : `Atualizado há ${age}s`;
+      const pill = $("#connection");
+      pill.classList.toggle("stale", initialized && stale);
+    }
+    function renderInventory() {
+      const inventory = latest?.state?.inventory || {};
+      const filter = $("#inventorySearch").value.trim().toLowerCase();
+      const entries = Object.entries(inventory).filter(([name, count]) => count > 0 && name.replaceAll("_", " ").toLowerCase().includes(filter)).sort((a,b) => b[1]-a[1]).slice(0,40);
+      $("#inventory").innerHTML = entries.length ? entries.map(([name,count]) => `<span class="item">${escapeHtml(name.replaceAll("_"," "))} × ${escapeHtml(count)}</span>`).join("") : `<span class="empty">${filter ? "Nenhum item corresponde ao filtro." : latest?.connected ? "Inventário vazio" : "Aguardando conexão…"}</span>`;
+    }
+    function render(status, seq) {
+      if (seq < requestSequence || seq < appliedSequence) return;
+      appliedSequence = seq; latest = status; initialized = true; stale = false; lastSuccessAt = Date.now();
       const connected = !!status.connected;
       const connection = $("#connection");
       connection.classList.toggle("online", connected);
-      connection.innerHTML = `<span class="dot"></span><span>${connected ? "Bot conectado" : status.stopping ? "Encerrando…" : "Bot desconectado"}</span>`;
+      connection.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${connected ? "Bot conectado" : status.stopping ? "Encerrando…" : "Bot desconectado"}</span>`;
       const state = status.state || {};
       $("#health").textContent = state.health ?? "—";
       $("#food").textContent = state.food ?? "—";
@@ -141,48 +209,84 @@
       $("#currentAction").textContent = action ? (actionLabels[action] || action) : status.pending_action ? "Na fila" : "Aguardando";
       $("#dimension").textContent = `Dimensão: ${state.dimension || "—"}`;
       const auto = !!status.automation_enabled;
-      $("#mode").textContent = auto ? "Automático ativo" : "Controle manual";
+      $("#mode").textContent = status.pending_action ? "Ação na fila" : auto ? "Automático ativo" : "Controle manual";
       $("#toggleAutomation").textContent = auto ? "Pausar automático" : "Ativar automático";
       $("#toggleAutomation").classList.toggle("primary", !auto);
-      $("#cancel").disabled = !action || !connected;
-      document.querySelectorAll("[data-action]").forEach((button) => { button.disabled = !connected || !!action || !!status.pending_action; });
-      $("#chatInput").disabled = !connected;
-      $("#chatForm button").disabled = !connected;
-      $("#toggleAutomation").disabled = !connected;
-      const inventory = state.inventory || {};
-      const entries = Object.entries(inventory).filter(([, count]) => count > 0).sort((a,b) => b[1]-a[1]).slice(0,18);
-      $("#inventory").innerHTML = entries.length ? entries.map(([name,count]) => `<span class="item">${escapeHtml(name.replaceAll("_"," "))} × ${count}</span>`).join("") : `<span class="empty">${connected ? "Inventário vazio" : "Aguardando conexão…"}</span>`;
-      const logs = (status.logs || []).slice(-8).reverse();
-      $("#logs").innerHTML = logs.length ? logs.map((entry) => `<div class="log"><time>${escapeHtml(entry.time || "")}</time><span>${escapeHtml(entry.message || "")}</span></div>`).join("") : `<span class="empty">Nenhum evento recebido.</span>`;
+      renderInventory();
+      const logsEl = $("#logs");
+      const previousScroll = logsEl.scrollTop;
+      const logs = (status.logs || []).slice(-20).reverse();
+      logsEl.innerHTML = logs.length ? logs.map((entry) => `<div class="log"><time>${escapeHtml(entry.time || "")}</time><span>${escapeHtml(entry.message || "")}</span></div>`).join("") : `<span class="empty">Nenhum evento recebido.</span>`;
+      logsEl.scrollTop = previousScroll;
+      $("#diagnostics").textContent = `Conexão: ${connected ? "ativa" : "inativa"} · automação: ${auto ? "ativa" : "pausada"} · ação: ${action || (status.pending_action ? "pendente" : "nenhuma")} · eventos recebidos: ${logs.length} · atualização local: ${new Date(lastSuccessAt).toLocaleTimeString()}`;
+      updateControls();
     }
-    function escapeHtml(value) { return String(value).replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;" }[char])); }
     async function refresh() {
-      try { const response = await fetch("/api/status", { cache:"no-store" }); if (!response.ok) throw new Error("Painel indisponível"); render(await response.json()); }
-      catch { $("#connection").classList.remove("online"); $("#connection").innerHTML = `<span class="dot"></span><span>Painel sem resposta</span>`; }
+      const seq = ++requestSequence;
+      if (activeController) activeController.abort();
+      activeController = new AbortController();
+      try {
+        const response = await fetch("/api/status", { cache:"no-store", signal:activeController.signal });
+        if (!response.ok) throw new Error(`Painel indisponível (HTTP ${response.status})`);
+        const status = await response.json();
+        render(status, seq);
+      } catch (error) {
+        if (error.name === "AbortError" || seq < requestSequence || seq < appliedSequence) return;
+        stale = true;
+        const connection = $("#connection");
+        connection.classList.remove("online");
+        connection.innerHTML = `<span class="dot" aria-hidden="true"></span><span>${initialized ? "Sem atualização" : "Painel sem resposta"}</span>`;
+        $("#diagnostics").textContent = `Falha ao consultar o status${error.message ? `: ${error.message}` : ""}. Os controles que alteram o jogo foram bloqueados.`;
+        updateControls();
+      }
     }
+    async function runRequest(key, path, data, successMessage) {
+      if (pending.has(key)) return;
+      pending.add(key); updateControls();
+      try {
+        const result = await post(path, data);
+        showToast(successMessage(result));
+        await refresh();
+      } catch (error) { showToast(error.message); }
+      finally { pending.delete(key); updateControls(); }
+    }
+
     $("#chatForm").addEventListener("submit", async (event) => {
-      event.preventDefault(); const input = $("#chatInput"); const text = input.value;
-      try { await post("/api/chat", { text }); input.value = ""; showToast("Mensagem enviada para o bot."); }
-      catch (error) { showToast(error.message); }
+      event.preventDefault();
+      const input = $("#chatInput"), text = input.value.trim();
+      if (!text || pending.has("chat") || Date.now() < chatCooldownUntil) return;
+      pending.add("chat"); updateControls();
+      try {
+        await post("/api/chat", { text });
+        input.value = ""; chatCooldownUntil = Date.now() + 1400;
+        showToast("Mensagem enfileirada para o bot; o envio ao jogo ainda será confirmado pela atividade.");
+        await refresh();
+      } catch (error) { showToast(error.message); }
+      finally { pending.delete("chat"); updateControls(); }
     });
-    $("#toggleAutomation").addEventListener("click", async () => {
-      try { await post("/api/automation", { enabled: !latest?.automation_enabled }); await refresh(); }
-      catch (error) { showToast(error.message); }
+    $("#toggleAutomation").addEventListener("click", () => {
+      if (!latest || stale) return;
+      runRequest("automation", "/api/automation", { enabled:!latest.automation_enabled }, () => "Preferência da automação atualizada.");
     });
-    document.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", async () => {
-      try { await post("/api/action", { action: button.dataset.action }); await refresh(); showToast("Ação manual iniciada; automático pausado."); }
-      catch (error) { showToast(error.message); }
+    document.querySelectorAll("[data-action]").forEach((button) => button.addEventListener("click", () => {
+      runRequest("action", "/api/action", { action:button.dataset.action }, () => "Ação manual enfileirada; automação pausada.");
     }));
-    $("#cancel").addEventListener("click", async () => {
-      try { await post("/api/cancel"); showToast("Pedido de cancelamento enviado."); }
-      catch (error) { showToast(error.message); }
-    });
-    $("#shutdown").addEventListener("click", async () => {
+    $("#cancel").addEventListener("click", () => runRequest("cancel", "/api/cancel", {}, () => "Cancelamento enfileirado."));
+    $("#shutdown").addEventListener("click", () => {
       if (!confirm("Encerrar o bot e fechar o painel? Para iniciar novamente, rode o comando no Termux.")) return;
-      try { await post("/api/shutdown"); showToast("Encerrando a sessão…"); }
-      catch (error) { showToast(error.message); }
+      runRequest("shutdown", "/api/shutdown", {}, () => "Encerrando a sessão…");
     });
-    refresh(); setInterval(refresh, 1400);
+    $("#inventorySearch").addEventListener("input", renderInventory);
+    $("#exportLogs").addEventListener("click", () => {
+      if (!latest) return;
+      const payload = { exported_at:new Date().toISOString(), status:latest, source:"LR10 painel local" };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type:"application/json" }));
+      const link = document.createElement("a"); link.href = url; link.download = `lr10-sessao-${new Date().toISOString().replace(/[:.]/g,"-")}.json`; link.click(); URL.revokeObjectURL(url);
+      showToast("Snapshot JSON exportado localmente.");
+    });
+    refresh();
+    setInterval(refresh, 1400);
+    setInterval(() => { renderFreshness(); updateControls(); }, 500);
   </script>
 </body>
 </html>

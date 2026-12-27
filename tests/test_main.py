@@ -14,6 +14,20 @@ def test_low_hunger_uses_available_food_first():
     assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
 
 
+def test_low_hunger_does_not_automatically_eat_rotten_or_raw_chicken():
+    state = {"food": 8, "inventory": {"rotten_flesh": 2, "chicken": 1}}
+    assert bot_main.choose_action(state) == {"name": "explore"}
+
+
+def test_low_health_stops_dangerous_tasks_but_allows_safe_food():
+    state = {"health": 6, "food": 20, "inventory": {}, "nearby_wood": True}
+    assert bot_main.choose_action(state) is None
+
+    state["food"] = 8
+    state["inventory"] = {"bread": 1}
+    assert bot_main.choose_action(state) == {"name": "eat", "item": "bread"}
+
+
 def test_low_hunger_hunts_only_when_an_animal_is_nearby():
     state = {"food": 8, "inventory": {}, "nearby_passive_animal": True}
     assert bot_main.choose_action(state) == {"name": "hunt_food"}
@@ -32,6 +46,11 @@ def test_missing_wood_in_loaded_chunks_triggers_exploration():
 def test_logs_are_turned_into_planks():
     state = {"food": 20, "inventory": {"oak_log": 2}}
     assert bot_main.choose_action(state) == {"name": "craft", "item": "planks"}
+
+
+def test_stripped_logs_are_not_treated_as_plank_recipe_ingredients():
+    state = {"food": 20, "inventory": {"stripped_oak_log": 2}, "nearby_wood": True}
+    assert bot_main.choose_action(state) == {"name": "collect_wood"}
 
 
 def test_enough_planks_crafts_table_before_tools():

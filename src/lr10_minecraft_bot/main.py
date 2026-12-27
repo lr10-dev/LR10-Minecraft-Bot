@@ -23,8 +23,8 @@ FOOD_PRIORITY = (
     "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken",
     "cooked_rabbit", "bread", "baked_potato", "cooked_cod", "cooked_salmon",
     "apple", "carrot", "potato", "sweet_berries", "melon_slice",
-    "beef", "porkchop", "mutton", "chicken", "rotten_flesh",
 )
+CRITICAL_HEALTH = 6
 PICKAXES = ("wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe")
 STONE_ITEMS = ("cobblestone", "cobbled_deepslate", "blackstone")
 
@@ -34,7 +34,11 @@ def amount(inventory: dict[str, int], *names: str) -> int:
 
 
 def count_ending(inventory: dict[str, int], endings: tuple[str, ...]) -> int:
-    return sum(int(count) for name, count in inventory.items() if name.endswith(endings))
+    return sum(
+        int(count)
+        for name, count in inventory.items()
+        if name.endswith(endings) and not name.startswith("stripped_")
+    )
 
 
 def _is_blocked(blocked: set[str], name: str, item: str = "") -> bool:
@@ -46,16 +50,21 @@ def choose_action(state: dict, blocked: set[str] | None = None) -> dict | None:
     blocked = blocked or set()
     inventory = state.get("inventory", {})
     food_level = int(state.get("food", 20))
+    health = state.get("health")
+    critical_health = health is not None and float(health) <= CRITICAL_HEALTH
 
     if food_level <= 13:
         for item in FOOD_PRIORITY:
             if amount(inventory, item) and not _is_blocked(blocked, "eat", item):
                 return {"name": "eat", "item": item}
-        if food_level <= 9:
+        if food_level <= 9 and not critical_health:
             if state.get("nearby_passive_animal") and not _is_blocked(blocked, "hunt_food"):
                 return {"name": "hunt_food"}
             if not _is_blocked(blocked, "explore"):
                 return {"name": "explore"}
+
+    if critical_health:
+        return None
 
     logs = count_ending(inventory, ("_log", "_stem"))
     planks = count_ending(inventory, ("_planks",))

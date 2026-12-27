@@ -5,9 +5,9 @@ Agente de Minecraft Java com planejamento em Python e Mineflayer como bridge do 
 ## Ações implementadas
 
 - observa vida, fome, posição, inventário e recursos próximos;
-- come alimentos já carregados e, quando a fome está baixa, pode caçar apenas vaca, porco, ovelha, galinha ou coelho próximos;
+- prioriza alimentos sem os efeitos negativos de carne podre e frango cru; em vida crítica, evita iniciar exploração ou coleta e só tenta comer alimento seguro quando necessário;
 - procura madeira; explora em alvos curtos se não houver troncos nos chunks carregados;
-- fabrica tábuas, mesa, gravetos e picareta de madeira;
+- fabrica tábuas, mesa, gravetos e picareta de madeira sem confundir troncos descascados com ingredientes válidos para receitas comuns;
 - coleta pedra ou deepslate e conta corretamente o drop `cobbled_deepslate`;
 - cria picareta de pedra, coleta minério de ferro visível, cria forno e tenta fundir ferro com combustível carregado;
 - aplica limites e cancelamento para ações de navegação, coleta e fundição, com cooldown por ação que falha.
@@ -79,8 +79,12 @@ export MC_WEB_PORT=8765
 python -m src.lr10_minecraft_bot.main --web
 ```
 
-No navegador do mesmo Android, abra `http://127.0.0.1:8765`. O painel mostra conexão, vida, fome, posição e inventário; permite enviar uma mensagem de chat simples, pausar/reativar o modo automático, pedir ações manuais, cancelar a ação atual e encerrar a sessão. Uma ação manual pausa o planejador automático; o botão de automação o reativa. O bot inicia quando o comando acima é executado, e o botão de encerramento fecha o bot e o painel. Fechar apenas a aba do navegador não encerra o bot.
+No navegador do mesmo Android, abra `http://127.0.0.1:8765`. O painel mostra conexão, vida, fome, posição, ação atual e inventário pesquisável; permite enviar uma mensagem de chat simples, pausar/reativar o modo automático, pedir ações manuais, cancelar a ação atual e encerrar a sessão. Também indica quando o status está desatualizado, bloqueia ações até receber uma leitura válida e permite exportar um snapshot de status e atividade em JSON local. O chat informa quando a mensagem entrou na fila (isso não garante que já apareceu no jogo). Uma ação manual pausa o planejador automático; o botão de automação o reativa. O bot inicia quando o comando acima é executado, e o botão de encerramento fecha o bot e o painel. Fechar apenas a aba do navegador não encerra o bot.
 
-O servidor web escuta somente em `127.0.0.1`; ele não é um site público nem acessível pela internet ou por outros aparelhos na rede. O chat bloqueia mensagens iniciadas por `/` e limita o tamanho e a frequência para evitar comandos acidentais ou spam. O painel funciona durante a sessão do processo; ao atingir `MC_RUN_SECONDS`, o bot e o site encerram juntos.
+O servidor web escuta somente em `127.0.0.1`; ele não é um site público nem acessível pela internet ou por outros aparelhos na rede. Requisições de controle exigem origem local, a página não pode ser embutida em outro site e o chat bloqueia mensagens iniciadas por `/`, além de limitar tamanho e frequência. O painel funciona durante a sessão do processo; ao atingir `MC_RUN_SECONDS`, o bot e o site encerram juntos.
+
+## Testes locais
+
+Dentro da pasta do projeto, execute `python -m pytest -q` para testar planejador e painel. `node --check bridge/index.js` verifica a sintaxe da bridge. Os testes são locais e não iniciam conexão Minecraft nem enviam mensagens ao servidor.
 
 Não coloque senha, token ou código de autenticação no repositório. O bot usa modo offline e só deve entrar em servidor que você administra e configurou para aceitar esse modo.
